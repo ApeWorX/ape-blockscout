@@ -28,6 +28,7 @@ requires-python = ">=3.10"
 dependencies = [
     "eth-ape>=0.8.1,<0.9",
     "requests",
+    "yarl",
 ]
 dynamic = ["version"]
 

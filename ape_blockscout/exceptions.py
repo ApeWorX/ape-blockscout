@@ -67,13 +67,18 @@ class BlockscoutTooManyRequestsError(BlockscoutResponseError):
         message = "Blockscout API server rate limit exceeded."
         api_key_name = API_KEY_ENV_KEY_MAP[ecosystem]
         if not os.environ.get(api_key_name):
-            message = f"{message}. Try setting {api_key_name}'."
+            message = f"{message} Try setting {api_key_name}."
 
         super().__init__(response, message)
 
 
 def get_request_error(response: Response, ecosystem: str) -> BlockscoutResponseError:
-    response_data = response.json()
+    try:
+        response_data = response.json()
+    except ValueError:
+        # Not JSON, e.g. an HTML error page.
+        response_data = {}
+
     if "result" in response_data and response_data["result"]:
         message = response_data["result"]
     elif "message" in response_data:
@@ -81,7 +86,12 @@ def get_request_error(response: Response, ecosystem: str) -> BlockscoutResponseE
     else:
         message = response.text
 
-    if "max rate limit reached" in response.text.lower():
+    lowered = response.text.lower()
+    if (
+        response.status_code == 429
+        or "max rate limit reached" in lowered
+        or "too many requests" in lowered
+    ):
         return BlockscoutTooManyRequestsError(response, ecosystem)
 
     return BlockscoutResponseError(response, message)

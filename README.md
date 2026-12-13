@@ -4,13 +4,14 @@ The following blockchain explorers are supported in this plugin:
 
 - [Base](https://base.blockscout.com/) for Base networks.
 - [Ethereum](https://eth.blockscout.com/) for Ethereum networks.
-- [Gnosis](https://gnosis.blockscout.com/) for Gnosis networks.
-- [Optimism](https://optimism.blockscout.com/) for Optimism networks.
+- [Gnosis](https://gnosisscan.io/) for Gnosis networks (Chiado is at [gnosis-chiado.blockscout.com](https://gnosis-chiado.blockscout.com/)).
+- [Optimism](https://explorer.optimism.io/) for Optimism networks.
 - [Polygon](https://polygon.blockscout.com/) for Polygon POS networks.
 
 ## Dependencies
 
-- [python3](https://www.python.org/downloads) version 3.8 up to 3.11.
+- [python3](https://www.python.org/downloads) version 3.10 or later.
+- [Ape](https://docs.apeworx.io/ape/stable/) version 0.8 (`eth-ape>=0.8.1,<0.9`).
 
 ## Installation
 
@@ -22,14 +23,22 @@ You can install the latest release via [`pip`](https://pypi.org/project/pip/):
 pip install ape-blockscout
 ```
 
-### via `setuptools`
+### via `uv`
 
-You can clone the repository and use [`setuptools`](https://github.com/pypa/setuptools) for the most up-to-date version:
+You can also install it with [`uv`](https://docs.astral.sh/uv/):
+
+```bash
+uv pip install ape-blockscout
+```
+
+### from source
+
+You can clone the repository for the most up-to-date version:
 
 ```bash
 git clone https://github.com/ApeWorX/ape-blockscout.git
 cd ape-blockscout
-python3 setup.py install
+uv sync
 ```
 
 ## Quick Usage
@@ -42,7 +51,8 @@ or use a tool like [direnv](https://direnv.net/) and store them locally in `.env
 You can also specify multiple comma-separated keys, a random key will be chosen for each request.
 This could be useful if you hit API rate limits.
 
-You can obtain an API key by registering with Blockscout and visiting [this page](https://docs.blockscout.com/for-users/my-account/api-keys).
+Without a key, Blockscout throttles requests per IP address; when that happens the plugin retries with a back-off and then raises a rate-limit error that mentions the variable to set.
+You can obtain an API key by registering with Blockscout at [dev.blockscout.com](https://dev.blockscout.com).
 
 ```bash
 export BASE_BLOCKSCOUT_API_KEY=SAMPLE_KEY

@@ -13,3 +13,12 @@ NETWORKS: dict[str, list[str]] = {
     "optimism": ["mainnet", "sepolia"],
     "polygon": ["mainnet"],
 }
+
+# Instances that no longer live at `https://<name>.blockscout.com`. The old hosts
+# 301-redirect to these (which works for GET but silently turns POSTs into GETs),
+# so use the canonical hosts directly. See https://chains.blockscout.com/api/chains.
+EXPLORER_URI_OVERRIDES: dict[tuple[str, str], str] = {
+    ("gnosis", "mainnet"): "https://gnosisscan.io",
+    ("optimism", "mainnet"): "https://explorer.optimism.io",
+    ("optimism", "sepolia"): "https://testnet-explorer.optimism.io",
+}
