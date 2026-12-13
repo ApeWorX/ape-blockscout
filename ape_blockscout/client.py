@@ -11,12 +11,13 @@ from requests import Session
 from yarl import URL
 
 from ape_blockscout.exceptions import (
+    BlockscoutTooManyRequestsError,
     UnhandledResultError,
     UnsupportedEcosystemError,
     UnsupportedNetworkError,
 )
 from ape_blockscout.types import BlockscoutResponse, ContractCreationResponse, SourceCodeResponse
-from ape_blockscout.utils import API_KEY_ENV_KEY_MAP, NETWORKS
+from ape_blockscout.utils import API_KEY_ENV_KEY_MAP, EXPLORER_URI_OVERRIDES, NETWORKS
 
 
 def get_blockscout_uri(ecosystem_name: str, network_name: str) -> str:
@@ -25,6 +26,9 @@ def get_blockscout_uri(ecosystem_name: str, network_name: str) -> str:
 
     if network_name not in NETWORKS[ecosystem_name]:
         raise UnsupportedNetworkError(ecosystem_name, network_name)
+
+    if override := EXPLORER_URI_OVERRIDES.get((ecosystem_name, network_name)):
+        return override
 
     # Blockscout uses "eth" for ethereum, but we use "ethereum" in ape.
     ecosystem_name = "eth" if ecosystem_name == "ethereum" else ecosystem_name
@@ -56,12 +60,12 @@ class _APIClient(ManagerAccessMixin):
     @property
     def _rate_limit(self) -> int:
         config = self.config_manager.get_config("blockscout")
-        return getattr(config, self.network_manager.ecosystem.name.lower()).rate_limit
+        return getattr(config, self._ecosystem_name.lower()).rate_limit
 
     @property
     def _retries(self) -> int:
         config = self.config_manager.get_config("blockscout")
-        return getattr(config, self.network_manager.ecosystem.name.lower()).retries
+        return getattr(config, self._ecosystem_name.lower()).retries
 
     @property
     def _min_time_between_calls(self) -> float:
@@ -111,7 +115,8 @@ class _APIClient(ManagerAccessMixin):
         data: dict | None = None,
     ) -> BlockscoutResponse:
         headers = headers or self.DEFAULT_HEADERS
-        for i in range(self._retries):
+        retries = self._retries
+        for i in range(retries):
             logger.debug(f"Request sent to {self._clean_uri}.")
             response = self.session.request(
                 method.upper(),
@@ -122,9 +127,11 @@ class _APIClient(ManagerAccessMixin):
                 timeout=1024,
             )
             if response.status_code == 429:
-                time_to_sleep = 2**i
-                logger.debug(f"Request was throttled. Retrying in {time_to_sleep} seconds.")
-                time.sleep(time_to_sleep)
+                if i + 1 < retries:
+                    time_to_sleep = 2**i
+                    logger.debug(f"Request was throttled. Retrying in {time_to_sleep} seconds.")
+                    time.sleep(time_to_sleep)
+
                 continue
 
             # Recieved a real response unrelated to rate limiting.
@@ -134,6 +141,14 @@ class _APIClient(ManagerAccessMixin):
                 logger.error(f"Response was not successful: {response.text}")
 
             break
+
+        else:
+            # Still being throttled after every retry. Do not let this look like an
+            # empty result (which callers treat as "contract not verified").
+            if raise_on_exceptions:
+                raise BlockscoutTooManyRequestsError(response, self._ecosystem_name)
+
+            logger.error(f"Request was throttled after {retries} attempts: {response.text}")
 
         return BlockscoutResponse(response, self.ecosystem_name, raise_on_exceptions)
 
